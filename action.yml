@@ -1,0 +1,43 @@
+name: 'Extract Maven Version'
+description: 'Extracts the project version from a pom.xml file using Maven'
+author: 'hopelesscoder'
+
+inputs:
+  pom-path:
+    description: 'Path to the pom.xml file, if not in the root folder'
+    required: false
+    default: 'pom.xml'
+
+outputs:
+  version:
+    description: 'The version extracted from pom.xml'
+    value: ${{ steps.get-version.outputs.version }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Verify pom.xml existence
+      shell: bash
+      run: |
+        if [ ! -f "${{ inputs.pom-path }}" ]; then
+          echo "::error::File ${{ inputs.pom-path }} not found"
+          exit 1
+        fi
+
+    - name: Extract version
+      id: get-version
+      shell: bash
+      run: |
+        VERSION=$(mvn -q -f "${{ inputs.pom-path }}" \
+          -Dexec.executable=echo \
+          -Dexec.args='${project.version}' \
+          --non-recursive \
+          org.codehaus.mojo:exec-maven-plugin:3.1.0:exec)
+
+        if [ -z "$VERSION" ]; then
+          echo "::error::Unable to extract version"
+          exit 1
+        fi
+
+        echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+        echo "Extracted version: $VERSION"
